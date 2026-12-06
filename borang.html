@@ -1360,6 +1360,11 @@ const clean=s=>String(s||'').replace(/[;|]/g,' ').replace(/\s+/g,' ').trim();
 // Nama & No. K/P pekerja dibawa oleh kod QR selepas tanda # (tidak dihantar ke pelayan)
 let P={}; try{ new URLSearchParams(location.hash.replace(/^#/,'')).forEach((v,k)=>{P[k]=v;}); }catch(e){}
 let locked=false, D=null;
+const HAD_UMUR_ANAK=21;
+function icHash(d){ let x=0x811c9dc5; const s='mbs|'+d; for(let i=0;i<s.length;i++){ x^=s.charCodeAt(i); x=Math.imul(x,0x01000193)>>>0; } return x.toString(36).slice(0,6); }
+// Senarai anak (bukan OKU) daripada kod QR: tarikh lahir + cap jari No. K/P (bukan No. K/P penuh)
+const ANAK=String(P.a||'').split(',').map(x=>x.split('.')).filter(x=>x.length===2&&/^\d{6}$/.test(x[0])).map(x=>({lahir:x[0],h:x[1]}));
+function umurPada(yymmdd,iso){ let y=Number(yymmdd.slice(0,2)); const m=Number(yymmdd.slice(2,4)), d=Number(yymmdd.slice(4,6)); const cy=new Date().getFullYear()%100; y+=(y>cy?1900:2000); const ty=Number(iso.slice(0,4)), tm=Number(iso.slice(5,7)), td=Number(iso.slice(8,10)); let a=ty-y; if(tm<m||(tm===m&&td<d)) a--; return a; }
 function init(){
   const n=clean(P.n).toUpperCase(), k=digits(P.k);
   if(n && k.length===12){
@@ -1385,6 +1390,7 @@ $('hantar').addEventListener('click',()=>{
   if(pic.length!==12) return err('No. K/P penerima rawatan mesti 12 digit.');
   if(!(amt>0) || !isFinite(amt)) return err('Sila isi jumlah caj yang sah (contoh: 45.50).');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(tarikh) || tarikh>today()) return err('Tarikh rawatan tidak sah.');
+  { const hit=ANAK.find(x=>x.h===icHash(pic)); if(hit){ const u=umurPada(hit.lahir,tarikh); if(u>=HAD_UMUR_ANAK) return err('Tidak layak: anak berumur '+u+' tahun (had '+HAD_UMUR_ANAK+' tahun, kecuali OKU). Borang tidak boleh dihantar.'); } }
   if(!$('akuan').checked) return err('Sila tandakan pengakuan.');
   const ref='MBS-'+tarikh.replace(/-/g,'').slice(2)+'-'+ic.slice(-4)+'-'+Math.random().toString(36).slice(2,5).toUpperCase();
   D={ref,nama,ic,pnama,pic,jumlah:amt,tarikh,klinik};
